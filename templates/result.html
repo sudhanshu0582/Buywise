@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Decision Result{% endblock %}
+{% block content %}
+
+<div class="result-page">
+
+  <!-- Animated Result Hero -->
+  <div class="result-hero result-{{ d['result']|lower|replace(' ','_')|replace("'","") }}">
+    <div class="result-particles" id="particles"></div>
+
+    <div class="result-badge-wrap">
+      <div class="result-icon-big">
+        {% if d['result'] == 'BUY' %}✓
+        {% elif d['result'] == 'THINK AGAIN' %}?
+        {% else %}✗{% endif %}
+      </div>
+    </div>
+
+    <h1 class="result-verdict-text">{{ d['result'] }}</h1>
+    <p class="result-item-name">{{ d['item_name'] }}</p>
+    <p class="result-insight">"{{ insight }}"</p>
+  </div>
+
+  <!-- Score Ring + Details -->
+  <div class="result-body">
+    <div class="result-grid">
+
+      <!-- Score Card -->
+      <div class="card result-score-card">
+        <h3 class="card-title">Purchase Score</h3>
+        <div class="big-ring-wrap">
+          <svg class="big-ring" viewBox="0 0 180 180">
+            <circle class="ring-track" cx="90" cy="90" r="78"/>
+            <circle class="ring-fill" cx="90" cy="90" r="78"
+                    stroke-dasharray="490"
+                    stroke-dashoffset="490"
+                    id="scoreRing"
+                    stroke="
+                    {% if d['result'] == 'BUY' %}#00e676
+                    {% elif d['result'] == 'THINK AGAIN' %}#ffd93d
+                    {% else %}#ff6b6b{% endif %}"/>
+          </svg>
+          <div class="big-ring-center">
+            <span class="big-score" id="scoreNum">0</span>
+            <span class="big-score-denom">/ 10</span>
+          </div>
+        </div>
+        <div class="score-breakdown">
+          <span>{{ answered }} of 8 criteria met</span>
+        </div>
+      </div>
+
+      <!-- Criteria Breakdown -->
+      <div class="card">
+        <h3 class="card-title">Criteria Breakdown</h3>
+        <div class="criteria-list">
+          {% for q, ans in qs.items() %}
+          <div class="criteria-item">
+            <span class="criteria-dot {{ 'dot-yes' if ans else 'dot-no' }}">
+              {{ '✓' if ans else '✗' }}
+            </span>
+            <span class="criteria-text {{ 'criteria-met' if ans else 'criteria-unmet' }}">
+              {{ q }}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Item Summary -->
+      <div class="card">
+        <h3 class="card-title">Decision Summary</h3>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <span class="summary-label">Category</span>
+            <span class="summary-value">{{ d['category'] }}</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Price</span>
+            <span class="summary-value">
+              {% if d['price'] > 0 %}₹{{ "%.0f"|format(d['price']) }}{% else %}—{% endif %}
+            </span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Score</span>
+            <span class="summary-value">{{ d['score'] }} / 10</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Result</span>
+            <span class="summary-value result-tag-{{ d['result']|lower|replace(' ','_')|replace("'","") }}">
+              {{ d['result'] }}
+            </span>
+          </div>
+        </div>
+        {% if d['notes'] %}
+        <div class="notes-box">
+          <span class="notes-label">Your Notes</span>
+          <p class="notes-text">{{ d['notes'] }}</p>
+        </div>
+        {% endif %}
+      </div>
+
+    </div><!-- /result-grid -->
+
+    <!-- CTA buttons -->
+    <div class="result-cta">
+      <a href="{{ url_for('index') }}" class="btn-primary">+ New Decision</a>
+      <a href="{{ url_for('dashboard') }}" class="btn-ghost">View Dashboard</a>
+      <a href="{{ url_for('history') }}" class="btn-ghost">All History</a>
+    </div>
+  </div>
+</div>
+
+<script>
+// Animate score ring on load
+window.addEventListener('load', () => {
+  const target = {{ d['score'] }};
+  const circumference = 490;
+  const ring = document.getElementById('scoreRing');
+  const num  = document.getElementById('scoreNum');
+
+  let current = 0;
+  const step = () => {
+    if (current < target) {
+      current++;
+      const offset = circumference - (current / 10) * circumference;
+      ring.style.strokeDashoffset = offset;
+      num.textContent = current;
+      setTimeout(step, 80);
+    }
+  };
+  setTimeout(step, 400);
+
+  // Particles
+  if ('{{ d["result"] }}' === 'BUY') {
+    createParticles();
+  }
+});
+
+function createParticles() {
+  const container = document.getElementById('particles');
+  if (!container) return;
+  const colors = ['#00e676','#00d4ff','#ffd93d','#ffffff'];
+  for (let i = 0; i < 40; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.cssText = `
+      left:${Math.random()*100}%;
+      animation-delay:${Math.random()*2}s;
+      animation-duration:${1.5+Math.random()*2}s;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      width:${4+Math.random()*6}px;
+      height:${4+Math.random()*6}px;
+    `;
+    container.appendChild(p);
+  }
+}
+</script>
+{% endblock %}

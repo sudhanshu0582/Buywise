@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}New Decision{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">New Decision</h1>
+    <p class="page-sub">Answer honestly — your wallet is counting on you.</p>
+  </div>
+  <a href="{{ url_for('dashboard') }}" class="btn-ghost">← Dashboard</a>
+</div>
+
+<form method="POST" action="{{ url_for('process') }}" id="decisionForm">
+  <div class="decision-layout">
+
+    <!-- Left: Item Details -->
+    <div class="decision-left">
+      <div class="card">
+        <h2 class="card-title">Item Details</h2>
+
+        <div class="form-group">
+          <label class="form-label">What are you thinking of buying? *</label>
+          <input type="text" name="item_name" class="form-input"
+                 placeholder="e.g. Sony WH-1000XM5 Headphones" required maxlength="120"/>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select name="category" class="form-input form-select">
+              {% for c in categories %}
+              <option value="{{ c }}">{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Price (₹)</label>
+            <input type="number" name="price" class="form-input"
+                   placeholder="0" min="0" step="0.01"/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Personal Notes <span class="form-hint">(optional)</span></label>
+          <textarea name="notes" class="form-input form-textarea"
+                    placeholder="Why are you considering this? Any doubts?" rows="3"></textarea>
+        </div>
+      </div>
+
+      <!-- Score Preview -->
+      <div class="card score-preview-card">
+        <h2 class="card-title">Live Score Preview</h2>
+        <div class="score-meter-wrap">
+          <div class="score-meter-ring" id="meterRing">
+            <svg viewBox="0 0 120 120">
+              <circle class="meter-track" cx="60" cy="60" r="52"/>
+              <circle class="meter-fill" cx="60" cy="60" r="52" id="meterCircle"
+                      stroke-dasharray="327" stroke-dashoffset="327"/>
+            </svg>
+            <div class="meter-center">
+              <span class="meter-score" id="meterScore">0</span>
+              <span class="meter-label">/ 10</span>
+            </div>
+          </div>
+          <div class="meter-verdict" id="meterVerdict">
+            <span class="verdict-badge verdict-neutral">Answer questions →</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Questions -->
+    <div class="decision-right">
+      <div class="card">
+        <h2 class="card-title">Smart Assessment
+          <span class="progress-text" id="progressText">0 / {{ questions|length }}</span>
+        </h2>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="questions-list">
+          {% for q in questions %}
+          <div class="question-item" id="qi-{{ loop.index }}">
+            <div class="question-header">
+              <span class="question-num">{{ loop.index }}</span>
+              <span class="question-text">{{ q }}</span>
+            </div>
+            <div class="toggle-group">
+              <label class="toggle-option">
+                <input type="radio" name="q{{ loop.index }}" value="0"
+                       checked onchange="updateScore()"/>
+                <span class="toggle-btn toggle-no">No</span>
+              </label>
+              <label class="toggle-option">
+                <input type="radio" name="q{{ loop.index }}" value="1"
+                       onchange="updateScore()"/>
+                <span class="toggle-btn toggle-yes">Yes</span>
+              </label>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <button type="submit" class="btn-primary btn-full btn-decide" id="submitBtn">
+          <span>Get My Decision</span>
+          <span class="btn-arrow">→</span>
+        </button>
+      </div>
+    </div>
+
+  </div><!-- /decision-layout -->
+</form>
+
+<script>
+const TOTAL_Q = {{ questions|length }};
+
+function updateScore() {
+  let yes = 0, answered = 0;
+  for (let i = 1; i <= TOTAL_Q; i++) {
+    const sel = document.querySelector(`input[name="q${i}"]:checked`);
+    if (sel) {
+      if (sel.value === '1') yes++;
+      answered++;
+      document.getElementById(`qi-${i}`).classList.add('answered');
+    }
+  }
+
+  const score = yes === 0 ? 0 : Math.max(1, Math.round((yes / TOTAL_Q) * 10));
+  document.getElementById('meterScore').textContent = score;
+
+  // Circle animation
+  const circumference = 327;
+  const offset = circumference - (score / 10) * circumference;
+  const circle = document.getElementById('meterCircle');
+  circle.style.strokeDashoffset = offset;
+
+  let result, cls, color;
+  if (score >= 7)      { result = 'BUY ✓';         cls = 'verdict-buy';   color = '#00e676'; }
+  else if (score >= 4) { result = 'THINK AGAIN 🤔'; cls = 'verdict-think'; color = '#ffd93d'; }
+  else if (score > 0)  { result = "DON'T BUY ✗";   cls = 'verdict-dont';  color = '#ff6b6b'; }
+  else                 { result = 'Answer questions →'; cls = 'verdict-neutral'; color = '#8892b0'; }
+
+  circle.style.stroke = color;
+  const vb = document.getElementById('meterVerdict');
+  vb.innerHTML = `<span class="verdict-badge ${cls}">${result}</span>`;
+
+  // Progress
+  const pct = (answered / TOTAL_Q) * 100;
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `${answered} / ${TOTAL_Q}`;
+}
+</script>
+{% endblock %}

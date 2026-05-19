@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-sub">Hey {{ session.username }}, here's your spending intelligence.</p>
+  </div>
+  <a href="{{ url_for('index') }}" class="btn-primary">+ New Decision</a>
+</div>
+
+<!-- Stat Cards -->
+<div class="stats-grid">
+  <div class="stat-card stat-total">
+    <div class="stat-icon">◈</div>
+    <div class="stat-info">
+      <span class="stat-num">{{ total }}</span>
+      <span class="stat-label">Total Decisions</span>
+    </div>
+  </div>
+  <div class="stat-card stat-buy">
+    <div class="stat-icon">✓</div>
+    <div class="stat-info">
+      <span class="stat-num">{{ buys }}</span>
+      <span class="stat-label">Approved Buys</span>
+    </div>
+  </div>
+  <div class="stat-card stat-think">
+    <div class="stat-icon">?</div>
+    <div class="stat-info">
+      <span class="stat-num">{{ think }}</span>
+      <span class="stat-label">Think Agains</span>
+    </div>
+  </div>
+  <div class="stat-card stat-dont">
+    <div class="stat-icon">✗</div>
+    <div class="stat-info">
+      <span class="stat-num">{{ dont }}</span>
+      <span class="stat-label">Blocked Buys</span>
+    </div>
+  </div>
+  <div class="stat-card stat-saved">
+    <div class="stat-icon">₹</div>
+    <div class="stat-info">
+      <span class="stat-num">₹{{ "%.0f"|format(money_saved) }}</span>
+      <span class="stat-label">Money Saved</span>
+    </div>
+  </div>
+  <div class="stat-card stat-score">
+    <div class="stat-icon">★</div>
+    <div class="stat-info">
+      <span class="stat-num">{{ avg_score }}</span>
+      <span class="stat-label">Avg Score</span>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="charts-grid">
+
+  <!-- Donut chart -->
+  <div class="card chart-card">
+    <h3 class="card-title">Decision Breakdown</h3>
+    {% if total > 0 %}
+    <div class="chart-wrap">
+      <canvas id="donutChart"></canvas>
+    </div>
+    <div class="chart-legend">
+      <span class="legend-dot" style="background:#00e676"></span> BUY ({{ buys }})
+      <span class="legend-dot" style="background:#ffd93d"></span> THINK AGAIN ({{ think }})
+      <span class="legend-dot" style="background:#ff6b6b"></span> DON'T BUY ({{ dont }})
+    </div>
+    {% else %}
+    <div class="empty-chart">No decisions yet. <a href="{{ url_for('index') }}">Make one!</a></div>
+    {% endif %}
+  </div>
+
+  <!-- Category bar chart -->
+  <div class="card chart-card">
+    <h3 class="card-title">By Category</h3>
+    {% if cats %}
+    <div class="chart-wrap">
+      <canvas id="catChart"></canvas>
+    </div>
+    {% else %}
+    <div class="empty-chart">No data yet.</div>
+    {% endif %}
+  </div>
+
+  <!-- Monthly trend -->
+  <div class="card chart-card chart-wide">
+    <h3 class="card-title">Monthly Activity</h3>
+    {% if monthly %}
+    <div class="chart-wrap">
+      <canvas id="lineChart"></canvas>
+    </div>
+    {% else %}
+    <div class="empty-chart">No trend data yet.</div>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- Bottom Row: Recent + Insights -->
+<div class="bottom-grid">
+
+  <div class="card">
+    <h3 class="card-title">Recent Decisions
+      <a href="{{ url_for('history') }}" class="card-link">View all →</a>
+    </h3>
+    {% if recent %}
+    <div class="recent-list">
+      {% for d in recent %}
+      <div class="recent-item">
+        <div class="recent-left">
+          <div class="recent-dot result-dot-{{ d['result']|lower|replace(' ','_')|replace("'","") }}"></div>
+          <div>
+            <span class="recent-name">{{ d['item_name'] }}</span>
+            <span class="recent-cat">{{ d['category'] }}</span>
+          </div>
+        </div>
+        <div class="recent-right">
+          <span class="recent-score">{{ d['score'] }}/10</span>
+          <span class="recent-result result-chip result-chip-{{ d['result']|lower|replace(' ','_')|replace("'","") }}">
+            {{ d['result'] }}
+          </span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty-text">No decisions yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Insights</h3>
+    <div class="insights-list">
+      {% if total > 0 %}
+      <div class="insight-item">
+        <span class="insight-icon">🎯</span>
+        <div>
+          <span class="insight-title">Decision Rate</span>
+          <p class="insight-text">
+            You buy <strong>{{ "%.0f"|format((buys/total)*100 if total else 0) }}%</strong> of the time you evaluate.
+          </p>
+        </div>
+      </div>
+      <div class="insight-item">
+        <span class="insight-icon">💰</span>
+        <div>
+          <span class="insight-title">Smart Saver</span>
+          <p class="insight-text">
+            You've blocked <strong>{{ dont }}</strong> purchases, potentially saving <strong>₹{{ "%.0f"|format(money_saved) }}</strong>.
+          </p>
+        </div>
+      </div>
+      <div class="insight-item">
+        <span class="insight-icon">😬</span>
+        <div>
+          <span class="insight-title">Regret Tracker</span>
+          <p class="insight-text">
+            <strong>{{ regretted }}</strong> decision{{ 's' if regretted != 1 else '' }} marked as regretted.
+          </p>
+        </div>
+      </div>
+      {% else %}
+      <p class="empty-text">Start evaluating purchases to see insights!</p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<script>
+const chartDefaults = {
+  plugins: { legend: { display: false } },
+  responsive: true,
+  maintainAspectRatio: false,
+};
+
+{% if total > 0 %}
+// Donut
+new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['BUY','THINK AGAIN',"DON'T BUY"],
+    datasets: [{
+      data: [{{ buys }}, {{ think }}, {{ dont }}],
+      backgroundColor: ['#00e676','#ffd93d','#ff6b6b'],
+      borderColor: '#0f1629',
+      borderWidth: 3,
+      hoverOffset: 8,
+    }]
+  },
+  options: {
+    ...chartDefaults,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` }
+    }},
+    cutout: '65%',
+  }
+});
+{% endif %}
+
+{% if cats %}
+new Chart(document.getElementById('catChart'), {
+  type: 'bar',
+  data: {
+    labels: [{% for c in cats %}"{{ c['category'] }}"{% if not loop.last %},{% endif %}{% endfor %}],
+    datasets: [{
+      data: [{% for c in cats %}{{ c['c'] }}{% if not loop.last %},{% endif %}{% endfor %}],
+      backgroundColor: ['#00d4ff','#7b2fff','#ff6b6b','#ffd93d','#00e676','#ff9f43','#0abde3','#5f27cd','#10ac84'],
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    ...chartDefaults,
+    scales: {
+      x: { ticks: { color: '#8892b0', font: { size: 11 } }, grid: { display: false } },
+      y: { ticks: { color: '#8892b0', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.05)' } }
+    }
+  }
+});
+{% endif %}
+
+{% if monthly %}
+new Chart(document.getElementById('lineChart'), {
+  type: 'line',
+  data: {
+    labels: [{% for m in monthly %}"{{ m['month'] }}"{% if not loop.last %},{% endif %}{% endfor %}],
+    datasets: [{
+      label: 'Decisions',
+      data: [{% for m in monthly %}{{ m['c'] }}{% if not loop.last %},{% endif %}{% endfor %}],
+      borderColor: '#00d4ff',
+      backgroundColor: 'rgba(0,212,255,0.1)',
+      pointBackgroundColor: '#00d4ff',
+      pointRadius: 5,
+      tension: 0.4,
+      fill: true,
+    }]
+  },
+  options: {
+    ...chartDefaults,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: '#8892b0' }, grid: { display: false } },
+      y: { ticks: { color: '#8892b0', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.05)' } }
+    }
+  }
+});
+{% endif %}
+</script>
+{% endblock %}

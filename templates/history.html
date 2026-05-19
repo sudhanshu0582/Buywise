@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Decision History{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">History</h1>
+    <p class="page-sub">All your purchase decisions in one place.</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('export_csv') }}" class="btn-ghost">↓ Export CSV</a>
+    <a href="{{ url_for('index') }}" class="btn-primary">+ New</a>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card filter-card">
+  <form method="GET" class="filter-form">
+    <div class="filter-input-wrap">
+      <span class="filter-icon">⌕</span>
+      <input type="text" name="search" class="form-input filter-input"
+             placeholder="Search by item name…" value="{{ search }}"/>
+    </div>
+
+    <select name="category" class="form-input form-select filter-select">
+      <option value="">All Categories</option>
+      {% for c in categories %}
+      <option value="{{ c }}" {{ 'selected' if cat == c }}>{{ c }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="result" class="form-input form-select filter-select">
+      <option value="">All Results</option>
+      <option value="BUY"         {{ 'selected' if res == 'BUY' }}>BUY</option>
+      <option value="THINK AGAIN" {{ 'selected' if res == 'THINK AGAIN' }}>THINK AGAIN</option>
+      <option value="DON'T BUY"   {{ "selected" if res == "DON'T BUY" }}>DON'T BUY</option>
+    </select>
+
+    <button type="submit" class="btn-primary">Filter</button>
+    <a href="{{ url_for('history') }}" class="btn-ghost">Clear</a>
+  </form>
+</div>
+
+<!-- Table -->
+{% if rows %}
+<div class="card table-card">
+  <div class="table-info">
+    Showing <strong>{{ rows|length }}</strong> decision{{ 's' if rows|length != 1 else '' }}
+  </div>
+  <div class="table-wrap">
+    <table class="decisions-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Item</th>
+          <th>Category</th>
+          <th>Price</th>
+          <th>Score</th>
+          <th>Result</th>
+          <th>Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="{{ 'row-regretted' if row['regretted'] else '' }}">
+          <td class="td-id">{{ row['id'] }}</td>
+          <td class="td-item">
+            <span class="item-name-cell">{{ row['item_name'] }}</span>
+            {% if row['notes'] %}
+            <span class="item-notes-icon" title="{{ row['notes'] }}">📝</span>
+            {% endif %}
+            {% if row['regretted'] %}
+            <span class="regret-badge">😬 Regretted</span>
+            {% endif %}
+          </td>
+          <td><span class="cat-chip">{{ row['category'] }}</span></td>
+          <td>{% if row['price'] > 0 %}₹{{ "%.0f"|format(row['price']) }}{% else %}—{% endif %}</td>
+          <td>
+            <div class="score-bar-cell">
+              <span class="score-num-sm">{{ row['score'] }}</span>
+              <div class="mini-bar">
+                <div class="mini-bar-fill {{ 'fill-buy' if row['score']>=7 else ('fill-think' if row['score']>=4 else 'fill-dont') }}"
+                     style="width:{{ row['score']*10 }}%"></div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <span class="result-chip result-chip-{{ row['result']|lower|replace(' ','_')|replace("'","") }}">
+              {% if row['result'] == 'BUY' %}✓
+              {% elif row['result'] == 'THINK AGAIN' %}?
+              {% else %}✗{% endif %}
+              {{ row['result'] }}
+            </span>
+          </td>
+          <td class="td-date">{{ row['created_at'][:10] }}</td>
+          <td class="td-actions">
+            <form method="POST" action="{{ url_for('toggle_regret', did=row['id']) }}"
+                  style="display:inline">
+              <button type="submit" class="action-btn"
+                      title="{{ 'Unmark regret' if row['regretted'] else 'Mark as regretted' }}">
+                {{ '😬' if not row['regretted'] else '✓' }}
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('delete_decision', did=row['id']) }}"
+                  style="display:inline"
+                  onsubmit="return confirm('Delete this decision?')">
+              <button type="submit" class="action-btn action-delete" title="Delete">🗑</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">◌</div>
+  <h3>No decisions found</h3>
+  <p>{% if search or cat or res %}Try adjusting your filters.{% else %}Start by making your first decision!{% endif %}</p>
+  <a href="{{ url_for('index') }}" class="btn-primary">Make a Decision</a>
+</div>
+{% endif %}
+
+{% endblock %}
